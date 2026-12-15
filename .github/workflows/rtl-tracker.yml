@@ -1,0 +1,38 @@
+name: Capture home RTL (06h00-22h30, heure de Bruxelles)
+
+on:
+  schedule:
+    - cron: "*/10 6-21 * * *"        # 06h00 -> 21h50
+      timezone: "Europe/Brussels"
+    - cron: "0,10,20,30 22 * * *"    # 22h00 -> 22h30
+      timezone: "Europe/Brussels"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rtl-repo-write
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Capture du top 20
+        run: |
+          for i in 1 2 3; do python rtl_tracker.py snapshot && break; sleep 20; done
+      - name: Enregistrer
+        run: |
+          git config user.name "rtl-tracker"
+          git config user.email "rtl-tracker@users.noreply.github.com"
+          git add data
+          git commit -m "capture $(TZ=Europe/Brussels date +'%d/%m %H:%M')" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
