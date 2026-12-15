@@ -1,0 +1,57 @@
+name: Rapport du matin (veille)
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+      timezone: "Europe/Brussels"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Journée à analyser (AAAA-MM-JJ). Vide = hier."
+        required: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: rtl-repo-write
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Journée à analyser
+        id: day
+        run: |
+          D="${{ github.event.inputs.date }}"
+          [ -z "$D" ] && D=$(TZ=Europe/Brussels date -d yesterday +%F)
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+      - name: Rapport HTML
+        run: python rtl_tracker.py report --date ${{ steps.day.outputs.date }}
+      - name: Bilan Markdown
+        run: |
+          OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          URL="https://${OWNER,,}.github.io/${REPO}/reports/rtl_${{ steps.day.outputs.date }}.html"
+          python rtl_tracker.py summary --date ${{ steps.day.outputs.date }} --out summary.md --report-url "$URL"
+      - name: Enregistrer le rapport
+        run: |
+          git config user.name "rtl-tracker"
+          git config user.email "rtl-tracker@users.noreply.github.com"
+          git add reports
+          git commit -m "rapport ${{ steps.day.outputs.date }}" || true
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Publier le bilan (issue => e-mail GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D=$(date -d ${{ steps.day.outputs.date }} +%d/%m/%Y)
+          gh issue create --title "Home RTL.be — positions du $D" --body-file summary.md
