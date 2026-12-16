@@ -54,4 +54,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           D=$(date -d ${{ steps.day.outputs.date }} +%d/%m/%Y)
-          gh issue create --title "Home RTL.be — positions du $D" --body-file summary.md
+          TITLE="Home RTL.be — positions du $D"
+          if gh issue list --state all --limit 50 --json title -q '.[].title' | grep -qxF "$TITLE"; then
+            echo "Bilan déjà publié"; exit 0
+          fi
+          gh issue create --title "$TITLE" --body-file summary.md
