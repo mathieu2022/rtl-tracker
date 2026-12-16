@@ -191,7 +191,8 @@ def cmd_report(day):
     snaps = load(day)
     times, arts = build_stats(snaps)
     if not times:
-        sys.exit(f"Aucune capture le {day}.")
+        print(f"Aucune capture le {day} : pas de rapport HTML.")
+        return
     ordered = sorted(arts.values(), key=lambda a: (a["avg"] if a["avg"] else 99) - a["minutes"] / 1440)
     labels = [t.strftime("%H:%M") for t in times]
     datasets = []
@@ -248,7 +249,7 @@ def cmd_summary(day, out_file=None, report_url=None):
         med = sorted(gaps)[len(gaps) // 2] if gaps else 10
         holes = [f"{a:%H:%M}→{b:%H:%M}" for a, b in zip(times, times[1:]) if (b - a) > timedelta(minutes=max(30, 2.5 * med))]
         md.append(f"{len(times)} captures de {times[0]:%H:%M} à {times[-1]:%H:%M} "
-                  f"(intervalle médian {sorted(gaps)[len(gaps)//2]:.0f} min) · "
+                  f"(intervalle médian {med:.0f} min) · "
                   f"{len(arts)} articles passés par le top {TOP_N}.")
         if holes:
             md.append(f"⚠️ Captures manquantes (trous anormaux) : {', '.join(holes[:8])}.")
